@@ -286,6 +286,31 @@ class ClientMapperTest {
     }
 
     @Test
+    void toHydraClient_whitespaceAroundRegistrationCertificate_trimmedValueSetInMetadata() {
+        adminConfigurationProvider.setSsoMode(false);
+        Client input = validTARAClient();
+        input.setEudiSettings(new ClientEudiSettings().registrationCertificate(" " + REGISTRATION_CERTIFICATE + "\r\n"));
+
+        HydraClient result = clientMapper.toHydraClient(input);
+
+        Assertions.assertEquals(REGISTRATION_CERTIFICATE,
+                result.getMetadata().getOidcClient().getEudiSettings().getRegistrationCertificate());
+        Assertions.assertEquals(" " + REGISTRATION_CERTIFICATE + "\r\n",
+                input.getEudiSettings().getRegistrationCertificate());
+    }
+
+    @Test
+    void toHydraClient_blankRegistrationCertificate_noValueSetInMetadata() {
+        adminConfigurationProvider.setSsoMode(false);
+        Client input = validTARAClient();
+        input.setEudiSettings(new ClientEudiSettings().registrationCertificate(" \n"));
+
+        HydraClient result = clientMapper.toHydraClient(input);
+
+        Assertions.assertNull(result.getMetadata().getOidcClient().getEudiSettings().getRegistrationCertificate());
+    }
+
+    @Test
     void toModel_eudiSettingsMappedFromMetadata() {
         adminConfigurationProvider.setSsoMode(false);
         Client input = validTARAClient();

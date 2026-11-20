@@ -603,8 +603,8 @@ class ClientValidatorTest {
                 "registration-certificate",
                 REGISTRATION_CERTIFICATE.substring(0, REGISTRATION_CERTIFICATE.lastIndexOf('.')),
                 REGISTRATION_CERTIFICATE + ".c2lnbmF0dXJl",
-                REGISTRATION_CERTIFICATE + "\n",
-                " " + REGISTRATION_CERTIFICATE,
+                REGISTRATION_CERTIFICATE.replaceFirst("\\.", ".\n"),
+                REGISTRATION_CERTIFICATE.replaceFirst("\\.", " ."),
                 "{\"protected\":\"eyJ0eXAiOiJyYy13cnArand0In0\",\"payload\":\"e30\",\"signature\":\"c2ln\"}",
                 registrationCertificate("{\"typ\":\"JWT\",\"alg\":\"ES256\"}"),
                 registrationCertificate("{\"alg\":\"ES256\"}"),
@@ -623,6 +623,19 @@ class ClientValidatorTest {
         client.setScope(List.of(SCOPE_OPENID, SCOPE_EUDI));
         client.setEudiSettings(new ClientEudiSettings()
                 .registrationCertificate(registrationCertificate("{\"typ\":\"" + type + "\",\"alg\":\"ES256\"}")));
+
+        assertDoesNotThrow(() -> clientValidator.validateClient(client, PUBLIC));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"%s\n", "%s\r\n", " %s", "\t%s ", "\n%s\n"})
+    void validateClient_taraModeEudiScopeWithWhitespaceAroundRegistrationCertificate_successfulValidation(String format) {
+        doReturn(false).when(adminConfigurationProvider).isSsoMode();
+
+        Client client = validTARAClient();
+        client.setScope(List.of(SCOPE_OPENID, SCOPE_EUDI));
+        client.setEudiSettings(new ClientEudiSettings()
+                .registrationCertificate(String.format(format, REGISTRATION_CERTIFICATE)));
 
         assertDoesNotThrow(() -> clientValidator.validateClient(client, PUBLIC));
     }

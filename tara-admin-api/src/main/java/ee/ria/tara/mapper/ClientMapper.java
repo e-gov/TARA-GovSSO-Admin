@@ -162,7 +162,7 @@ public class ClientMapper {
 
         oidcClient.setMidSettings(client.getMidSettings());
         oidcClient.setSmartidSettings(client.getSmartidSettings());
-        oidcClient.setEudiSettings(client.getEudiSettings());
+        oidcClient.setEudiSettings(toHydraEudiSettings(client.getEudiSettings()));
         oidcClient.setName(client.getClientName() != null ? client.getClientName().getEt() : null);
         oidcClient.setNameTranslations(client.getClientName());
         oidcClient.setShortName(client.getClientShortName() != null ? client.getClientShortName().getEt() : null);
@@ -220,6 +220,14 @@ public class ClientMapper {
         hydraOidcClientInstitution.setSector(client.getInstitutionMetainfo().getType().getType().getValue());
 
         return hydraClient;
+    }
+
+    private static ClientEudiSettings toHydraEudiSettings(ClientEudiSettings eudiSettings) {
+        if (eudiSettings == null) {
+            return null;
+        }
+        return new ClientEudiSettings()
+                .registrationCertificate(StringUtils.trimToNull(eudiSettings.getRegistrationCertificate()));
     }
 
     @SneakyThrows

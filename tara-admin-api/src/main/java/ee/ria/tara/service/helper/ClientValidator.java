@@ -356,15 +356,18 @@ public class ClientValidator {
         verifier with every EUDI wallet authentication request of the client, and the verifier passes it on to the
         wallet. The verifier refuses a request without a registration certificate, so a client with the eudi scope
         cannot use the method without one. Only the JWS compact form and the protected header type are checked here;
-        the verifier checks the signature with the signer certificate in the header. GovSSO clients have no eudi scope.
+        the verifier checks the signature with the signer certificate in the header. Whitespace around the
+        certificate, such as the line break of a pasted value, is ignored; ClientMapper stores the certificate without
+        it. GovSSO clients have no eudi scope.
      */
     private void validateEudiSettings(Client client) {
         if (adminConfProvider.isSsoMode() || !client.getScope().contains(SCOPE_EUDI)) {
             return;
         }
         ClientEudiSettings eudiSettings = client.getEudiSettings();
-        String registrationCertificate = eudiSettings != null ? eudiSettings.getRegistrationCertificate() : null;
-        if (StringUtils.isBlank(registrationCertificate)) {
+        String registrationCertificate =
+                eudiSettings != null ? StringUtils.trimToNull(eudiSettings.getRegistrationCertificate()) : null;
+        if (registrationCertificate == null) {
             throw new InvalidDataException("Client.eudiSettings.registrationCertificate.missing");
         }
         if (!isRegistrationCertificateJws(registrationCertificate)) {
