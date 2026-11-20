@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
+import static ee.ria.tara.service.helper.ClientScopes.SCOPE_EUDI;
 import static java.util.Objects.requireNonNullElse;
 
 @Slf4j
@@ -162,7 +163,7 @@ public class ClientMapper {
 
         oidcClient.setMidSettings(client.getMidSettings());
         oidcClient.setSmartidSettings(client.getSmartidSettings());
-        oidcClient.setEudiSettings(toHydraEudiSettings(client.getEudiSettings()));
+        oidcClient.setEudiSettings(toHydraEudiSettings(client, ssoMode));
         oidcClient.setName(client.getClientName() != null ? client.getClientName().getEt() : null);
         oidcClient.setNameTranslations(client.getClientName());
         oidcClient.setShortName(client.getClientShortName() != null ? client.getClientShortName().getEt() : null);
@@ -222,8 +223,13 @@ public class ClientMapper {
         return hydraClient;
     }
 
-    private static ClientEudiSettings toHydraEudiSettings(ClientEudiSettings eudiSettings) {
-        if (eudiSettings == null) {
+    /*
+        Only a TARA client with the eudi scope has EUDI settings: ClientValidator validates the registration
+        certificate for no other client, so for other clients nothing is stored.
+     */
+    private static ClientEudiSettings toHydraEudiSettings(Client client, boolean ssoMode) {
+        ClientEudiSettings eudiSettings = client.getEudiSettings();
+        if (ssoMode || eudiSettings == null || !client.getScope().contains(SCOPE_EUDI)) {
             return null;
         }
         return new ClientEudiSettings()

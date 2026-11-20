@@ -9,7 +9,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
+import static ee.ria.tara.service.helper.ClientScopes.SCOPE_EUDI;
+import static ee.ria.tara.service.helper.ClientScopes.SCOPE_OPENID;
 import static ee.ria.tara.service.helper.ClientTestHelper.REGISTRATION_CERTIFICATE;
 import static ee.ria.tara.service.helper.ClientTestHelper.validSSOClient;
 import static ee.ria.tara.service.helper.ClientTestHelper.validSecuredAppSsoClient;
@@ -277,6 +280,7 @@ class ClientMapperTest {
     void toHydraClient_eudiSettingsSetInMetadata() {
         adminConfigurationProvider.setSsoMode(false);
         Client input = validTARAClient();
+        input.setScope(List.of(SCOPE_OPENID, SCOPE_EUDI));
         input.setEudiSettings(new ClientEudiSettings().registrationCertificate(REGISTRATION_CERTIFICATE));
 
         HydraClient result = clientMapper.toHydraClient(input);
@@ -289,6 +293,7 @@ class ClientMapperTest {
     void toHydraClient_whitespaceAroundRegistrationCertificate_trimmedValueSetInMetadata() {
         adminConfigurationProvider.setSsoMode(false);
         Client input = validTARAClient();
+        input.setScope(List.of(SCOPE_OPENID, SCOPE_EUDI));
         input.setEudiSettings(new ClientEudiSettings().registrationCertificate(" " + REGISTRATION_CERTIFICATE + "\r\n"));
 
         HydraClient result = clientMapper.toHydraClient(input);
@@ -303,6 +308,7 @@ class ClientMapperTest {
     void toHydraClient_blankRegistrationCertificate_noValueSetInMetadata() {
         adminConfigurationProvider.setSsoMode(false);
         Client input = validTARAClient();
+        input.setScope(List.of(SCOPE_OPENID, SCOPE_EUDI));
         input.setEudiSettings(new ClientEudiSettings().registrationCertificate(" \n"));
 
         HydraClient result = clientMapper.toHydraClient(input);
@@ -311,9 +317,33 @@ class ClientMapperTest {
     }
 
     @Test
+    void toHydraClient_withoutEudiScope_eudiSettingsNotSetInMetadata() {
+        adminConfigurationProvider.setSsoMode(false);
+        Client input = validTARAClient();
+        input.setEudiSettings(new ClientEudiSettings().registrationCertificate("registration-certificate"));
+
+        HydraClient result = clientMapper.toHydraClient(input);
+
+        Assertions.assertNull(result.getMetadata().getOidcClient().getEudiSettings());
+    }
+
+    @Test
+    void toHydraClient_ssoMode_eudiSettingsNotSetInMetadata() {
+        adminConfigurationProvider.setSsoMode(true);
+        Client input = validSSOClient();
+        input.setScope(List.of(SCOPE_OPENID, SCOPE_EUDI));
+        input.setEudiSettings(new ClientEudiSettings().registrationCertificate(REGISTRATION_CERTIFICATE));
+
+        HydraClient result = clientMapper.toHydraClient(input);
+
+        Assertions.assertNull(result.getMetadata().getOidcClient().getEudiSettings());
+    }
+
+    @Test
     void toModel_eudiSettingsMappedFromMetadata() {
         adminConfigurationProvider.setSsoMode(false);
         Client input = validTARAClient();
+        input.setScope(List.of(SCOPE_OPENID, SCOPE_EUDI));
         input.setEudiSettings(new ClientEudiSettings().registrationCertificate(REGISTRATION_CERTIFICATE));
         HydraClient hydraClient = toHydraClientWithTimestamps(input);
 
