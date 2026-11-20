@@ -3,6 +3,7 @@ package ee.ria.tara.service.helper;
 import ee.ria.tara.configuration.providers.AdminConfigurationProvider;
 import ee.ria.tara.controllers.exception.InvalidDataException;
 import ee.ria.tara.model.Client;
+import ee.ria.tara.model.ClientEudiSettings;
 import ee.ria.tara.model.NameTranslations;
 import ee.ria.tara.model.ShortNameTranslations;
 import ee.ria.tara.repository.ClientRepository;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.context.ActiveProfiles;
@@ -21,10 +23,13 @@ import java.util.List;
 
 import static ee.ria.tara.model.InstitutionType.TypeEnum.PRIVATE;
 import static ee.ria.tara.model.InstitutionType.TypeEnum.PUBLIC;
+import static ee.ria.tara.service.helper.ClientScopes.SCOPE_EUDI;
 import static ee.ria.tara.service.helper.ClientScopes.SCOPE_OPENID;
 import static ee.ria.tara.service.helper.ClientScopes.SCOPE_REPRESENTEE;
 import static ee.ria.tara.service.helper.ClientScopes.SCOPE_REPRESENTEE_LIST;
 import static ee.ria.tara.service.helper.ClientScopes.SCOPE_AUTH_HANDOVER;
+import static ee.ria.tara.service.helper.ClientTestHelper.REGISTRATION_CERTIFICATE;
+import static ee.ria.tara.service.helper.ClientTestHelper.registrationCertificate;
 import static ee.ria.tara.service.helper.ClientTestHelper.validSSOClient;
 import static ee.ria.tara.service.helper.ClientTestHelper.validSecuredAppSsoClient;
 import static ee.ria.tara.service.helper.ClientTestHelper.validTARAClient;
@@ -549,6 +554,102 @@ class ClientValidatorTest {
         IllegalStateException exception = assertThrows(IllegalStateException.class,
                 () -> clientValidator.validateClient(client, PUBLIC));
         Assertions.assertTrue(exception.getMessage().contains("Access token audience uris must not be set if access token JWT strategy is not enabled"));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" "})
+    void validateClient_taraModeEudiScopeWithoutRegistrationCertificate_exceptionThrown(String registrationCertificate) {
+        doReturn(false).when(adminConfigurationProvider).isSsoMode();
+
+        Client client = validTARAClient();
+        client.setScope(List.of(SCOPE_OPENID, SCOPE_EUDI));
+        client.setEudiSettings(new ClientEudiSettings().registrationCertificate(registrationCertificate));
+
+        InvalidDataException exception = assertThrows(InvalidDataException.class,
+                () -> clientValidator.validateClient(client, PUBLIC));
+        Assertions.assertTrue(exception.getMessage().contains("Client.eudiSettings.registrationCertificate.missing"));
+    }
+
+    @Test
+    void validateClient_taraModeEudiScopeWithoutEudiSettings_exceptionThrown() {
+        doReturn(false).when(adminConfigurationProvider).isSsoMode();
+
+        Client client = validTARAClient();
+        client.setScope(List.of(SCOPE_OPENID, SCOPE_EUDI));
+        client.setEudiSettings(null);
+
+        InvalidDataException exception = assertThrows(InvalidDataException.class,
+                () -> clientValidator.validateClient(client, PUBLIC));
+        Assertions.assertTrue(exception.getMessage().contains("Client.eudiSettings.registrationCertificate.missing"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidRegistrationCertificates")
+    void validateClient_taraModeEudiScopeWithInvalidRegistrationCertificate_exceptionThrown(String registrationCertificate) {
+        doReturn(false).when(adminConfigurationProvider).isSsoMode();
+
+        Client client = validTARAClient();
+        client.setScope(List.of(SCOPE_OPENID, SCOPE_EUDI));
+        client.setEudiSettings(new ClientEudiSettings().registrationCertificate(registrationCertificate));
+
+        InvalidDataException exception = assertThrows(InvalidDataException.class,
+                () -> clientValidator.validateClient(client, PUBLIC));
+        Assertions.assertTrue(exception.getMessage().contains("Client.eudiSettings.registrationCertificate.invalid"));
+    }
+
+    static List<String> invalidRegistrationCertificates() {
+        return List.of(
+                "registration-certificate",
+                REGISTRATION_CERTIFICATE.substring(0, REGISTRATION_CERTIFICATE.lastIndexOf('.')),
+                REGISTRATION_CERTIFICATE + ".c2lnbmF0dXJl",
+                REGISTRATION_CERTIFICATE + "\n",
+                " " + REGISTRATION_CERTIFICATE,
+                "{\"protected\":\"eyJ0eXAiOiJyYy13cnArand0In0\",\"payload\":\"e30\",\"signature\":\"c2ln\"}",
+                registrationCertificate("{\"typ\":\"JWT\",\"alg\":\"ES256\"}"),
+                registrationCertificate("{\"alg\":\"ES256\"}"),
+                registrationCertificate("{\"typ\":[\"rc-wrp+jwt\"],\"alg\":\"ES256\"}"),
+                registrationCertificate("[\"rc-wrp+jwt\"]"),
+                registrationCertificate("typ=rc-wrp+jwt"),
+                "A" + REGISTRATION_CERTIFICATE.substring(REGISTRATION_CERTIFICATE.indexOf('.')));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"rc-wrp+jwt", "RC-WRP+JWT"})
+    void validateClient_taraModeEudiScopeWithRegistrationCertificate_successfulValidation(String type) {
+        doReturn(false).when(adminConfigurationProvider).isSsoMode();
+
+        Client client = validTARAClient();
+        client.setScope(List.of(SCOPE_OPENID, SCOPE_EUDI));
+        client.setEudiSettings(new ClientEudiSettings()
+                .registrationCertificate(registrationCertificate("{\"typ\":\"" + type + "\",\"alg\":\"ES256\"}")));
+
+        assertDoesNotThrow(() -> clientValidator.validateClient(client, PUBLIC));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"registration-certificate"})
+    void validateClient_taraModeWithoutEudiScope_registrationCertificateNotValidated(String registrationCertificate) {
+        doReturn(false).when(adminConfigurationProvider).isSsoMode();
+
+        Client client = validTARAClient();
+        client.setEudiSettings(new ClientEudiSettings().registrationCertificate(registrationCertificate));
+
+        assertDoesNotThrow(() -> clientValidator.validateClient(client, PUBLIC));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"registration-certificate"})
+    void validateClient_ssoMode_registrationCertificateNotValidated(String registrationCertificate) {
+        doReturn(true).when(adminConfigurationProvider).isSsoMode();
+
+        Client client = validSSOClient();
+        client.setScope(List.of(SCOPE_OPENID, SCOPE_EUDI));
+        client.setEudiSettings(new ClientEudiSettings().registrationCertificate(registrationCertificate));
+
+        assertDoesNotThrow(() -> clientValidator.validateClient(client, PUBLIC));
     }
 
     @Test

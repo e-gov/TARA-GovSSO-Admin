@@ -2,6 +2,7 @@ package ee.ria.tara.mapper;
 
 import ee.ria.tara.configuration.providers.AdminConfigurationProvider;
 import ee.ria.tara.model.Client;
+import ee.ria.tara.model.ClientEudiSettings;
 import ee.ria.tara.service.model.HydraClient;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
 
+import static ee.ria.tara.service.helper.ClientTestHelper.REGISTRATION_CERTIFICATE;
 import static ee.ria.tara.service.helper.ClientTestHelper.validSSOClient;
 import static ee.ria.tara.service.helper.ClientTestHelper.validSecuredAppSsoClient;
 import static ee.ria.tara.service.helper.ClientTestHelper.validTARAClient;
@@ -269,6 +271,42 @@ class ClientMapperTest {
         HydraClient result = clientMapper.toHydraClient(input);
 
         Assertions.assertNull(result.getMetadata().getSecuredAppSessionMaxDuration());
+    }
+
+    @Test
+    void toHydraClient_eudiSettingsSetInMetadata() {
+        adminConfigurationProvider.setSsoMode(false);
+        Client input = validTARAClient();
+        input.setEudiSettings(new ClientEudiSettings().registrationCertificate(REGISTRATION_CERTIFICATE));
+
+        HydraClient result = clientMapper.toHydraClient(input);
+
+        Assertions.assertEquals(REGISTRATION_CERTIFICATE,
+                result.getMetadata().getOidcClient().getEudiSettings().getRegistrationCertificate());
+    }
+
+    @Test
+    void toModel_eudiSettingsMappedFromMetadata() {
+        adminConfigurationProvider.setSsoMode(false);
+        Client input = validTARAClient();
+        input.setEudiSettings(new ClientEudiSettings().registrationCertificate(REGISTRATION_CERTIFICATE));
+        HydraClient hydraClient = toHydraClientWithTimestamps(input);
+
+        Client result = clientMapper.toModel(hydraClient, null);
+
+        Assertions.assertEquals(REGISTRATION_CERTIFICATE, result.getEudiSettings().getRegistrationCertificate());
+    }
+
+    @Test
+    void toModel_missingEudiSettingsInMetadata_emptyEudiSettingsReturned() {
+        adminConfigurationProvider.setSsoMode(false);
+        HydraClient hydraClient = toHydraClientWithTimestamps(validTARAClient());
+        hydraClient.getMetadata().getOidcClient().setEudiSettings(null);
+
+        Client result = clientMapper.toModel(hydraClient, null);
+
+        Assertions.assertNotNull(result.getEudiSettings());
+        Assertions.assertNull(result.getEudiSettings().getRegistrationCertificate());
     }
 
     private HydraClient toHydraClientWithTimestamps(Client client) {

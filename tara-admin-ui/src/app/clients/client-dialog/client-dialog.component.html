@@ -626,6 +626,26 @@
       </div>
     </div>
 
+    <div *ngIf="eudiSettingsAvailable()" class="mat-dialog-container-content">
+      <h1><span>EUDI digikukru seadistus</span></h1>
+      <div class="form-group row">
+        <label class="col-sm-4 col-form-label">Registreerimissertifikaat
+          <mat-icon inline class="material-icons ml-3 font-size-20"
+                    matTooltip="Klientrakenduse registreerimissertifikaat (JWS compact, päise typ rc-wrp+jwt). TARA edastab selle digikukrule iga EUDI digikukruga autentimise päringus.">
+            help_outline
+          </mat-icon>
+        </label>
+        <div class="col-sm-8">
+          <textarea *ngIf="!isInfo()" class="form-control w-75" rows="6" maxlength="16384"
+                    name="eudi_registration_certificate" required
+                    [(ngModel)]="_eudi_settings.registration_certificate"></textarea>
+          <label *ngIf="isInfo()" class="text-break">
+            {{newData.eudi_settings.registration_certificate}}
+          </label>
+        </div>
+      </div>
+    </div>
+
     <div class="mat-dialog-container-content" *ngIf="(newData.scope.includes('representee.*') || newData.scope.includes('representee_list')) && authService.isSsoMode">
       <h1><span>Esindatava valiku seadistus</span></h1>
 

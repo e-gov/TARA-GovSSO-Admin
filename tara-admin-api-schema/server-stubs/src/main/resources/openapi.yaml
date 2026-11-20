@@ -704,6 +704,18 @@ components:
         should_use_additional_verification_code_check:
           type: boolean
       type: object
+    ClientEudiSettings:
+      example:
+        registration_certificate: registration_certificate
+      properties:
+        registration_certificate:
+          description: "Wallet-relying party registration certificate of the client\
+            \ (JWS compact serialization, protected header typ rc-wrp+jwt). Sent to\
+            \ the EUDI wallet with every EUDI wallet authentication request of the\
+            \ client."
+          maxLength: 16384
+          type: string
+      type: object
     Institution:
       example:
         address: Test st 123
@@ -823,6 +835,8 @@ components:
         client_id: openIdDemo
         token_endpoint_auth_method: client_secret_basic
         paasuke_parameters: ns=A&role=B
+        eudi_settings:
+          registration_certificate: registration_certificate
         client_secret_export_settings:
           recipient_id_code: "60001019906"
           recipient_email: 60001019906@eesti.ee
@@ -1018,6 +1032,8 @@ components:
           $ref: "#/components/schemas/ClientMidSettings"
         smartid_settings:
           $ref: "#/components/schemas/ClientSmartIdSettings"
+        eudi_settings:
+          $ref: "#/components/schemas/ClientEudiSettings"
         client_contacts:
           items:
             $ref: "#/components/schemas/ClientContact"

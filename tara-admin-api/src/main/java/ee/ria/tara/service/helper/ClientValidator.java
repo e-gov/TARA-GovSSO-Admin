@@ -5,6 +5,7 @@ import ee.ria.tara.controllers.exception.InvalidDataException;
 import ee.ria.tara.duration.AdminDurationFormat;
 import ee.ria.tara.duration.DurationFormat;
 import ee.ria.tara.model.Client;
+import ee.ria.tara.model.ClientEudiSettings;
 import ee.ria.tara.model.ClientSecretExportSettings;
 import ee.ria.tara.model.InstitutionType;
 import ee.ria.tara.repository.ClientRepository;
@@ -14,15 +15,21 @@ import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import static ee.ria.tara.service.helper.ClientScopes.SCOPE_EUDI;
 import static ee.ria.tara.service.helper.ClientScopes.SCOPE_REPRESENTEE;
 import static ee.ria.tara.service.helper.ClientScopes.SCOPE_REPRESENTEE_LIST;
 import static ee.ria.tara.service.helper.ClientScopes.SCOPE_AUTH_HANDOVER;
@@ -37,6 +44,10 @@ public class ClientValidator {
     private static final Duration MIN_ALLOWED_ACCESS_TOKEN_LIFESPAN = Duration.ofSeconds(1);
     private static final Duration MIN_ALLOWED_SESSION_LIFESPAN = Duration.ofHours(1);
     private static final Duration MIN_ALLOWED_SECURED_APP_SESSION_MAX_DURATION = Duration.ofHours(1);
+    private static final Pattern JWS_COMPACT_SERIALIZATION_PATTERN =
+            Pattern.compile("^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$");
+    private static final String REGISTRATION_CERTIFICATE_JWS_TYPE = "rc-wrp+jwt";
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 
     private final AdminConfigurationProvider adminConfProvider;
     private final ClientRepository clientRepository;
@@ -57,6 +68,7 @@ public class ClientValidator {
         }
         validateEidasRequesterId(client);
         validatePaasukeQueryParameters(client);
+        validateEudiSettings(client);
         validateAccessTokenJwtEnabled(client);
         validateAccessTokenAudienceUris(client);
         validateAccessTokenLifespan(client);
@@ -338,6 +350,43 @@ public class ClientValidator {
         }
 
     }
+
+    /*
+        The TARA login service sends the client's wallet-relying party registration certificate to the EUDI wallet
+        verifier with every EUDI wallet authentication request of the client, and the verifier passes it on to the
+        wallet. The verifier refuses a request without a registration certificate, so a client with the eudi scope
+        cannot use the method without one. Only the JWS compact form and the protected header type are checked here;
+        the verifier checks the signature with the signer certificate in the header. GovSSO clients have no eudi scope.
+     */
+    private void validateEudiSettings(Client client) {
+        if (adminConfProvider.isSsoMode() || !client.getScope().contains(SCOPE_EUDI)) {
+            return;
+        }
+        ClientEudiSettings eudiSettings = client.getEudiSettings();
+        String registrationCertificate = eudiSettings != null ? eudiSettings.getRegistrationCertificate() : null;
+        if (StringUtils.isBlank(registrationCertificate)) {
+            throw new InvalidDataException("Client.eudiSettings.registrationCertificate.missing");
+        }
+        if (!isRegistrationCertificateJws(registrationCertificate)) {
+            throw new InvalidDataException("Client.eudiSettings.registrationCertificate.invalid");
+        }
+    }
+
+    private static boolean isRegistrationCertificateJws(String registrationCertificate) {
+        if (!JWS_COMPACT_SERIALIZATION_PATTERN.matcher(registrationCertificate).matches()) {
+            return false;
+        }
+        String encodedProtectedHeader = registrationCertificate.substring(0, registrationCertificate.indexOf('.'));
+        try {
+            JsonNode protectedHeader = JSON_MAPPER.readTree(Base64.getUrlDecoder().decode(encodedProtectedHeader));
+            JsonNode type = protectedHeader.get("typ");
+            return type != null && type.isString()
+                    && REGISTRATION_CERTIFICATE_JWS_TYPE.equalsIgnoreCase(type.stringValue());
+        } catch (IllegalArgumentException | JacksonException e) {
+            return false;
+        }
+    }
+
     private void validateAccessTokenJwtEnabled(Client client) {
         if (!adminConfProvider.isSsoMode() && client.getAccessTokenJwtEnabled()) {
             throw new IllegalStateException("Access token JWT enabled must not be set to true in TARA mode");

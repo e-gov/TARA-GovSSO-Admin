@@ -570,6 +570,13 @@ components:
           maxLength: 512
         should_use_additional_verification_code_check:
           type: boolean
+    ClientEudiSettings:
+      type: object
+      properties:
+        registration_certificate:
+          description: Wallet-relying party registration certificate of the client (JWS compact serialization, protected header typ rc-wrp+jwt). Sent to the EUDI wallet with every EUDI wallet authentication request of the client.
+          type: string
+          maxLength: 16384
     Institution:
       type: object
       required:
@@ -798,6 +805,8 @@ components:
           $ref: '#/components/schemas/ClientMidSettings'
         smartid_settings:
           $ref: '#/components/schemas/ClientSmartIdSettings'
+        eudi_settings:
+          $ref: '#/components/schemas/ClientEudiSettings'
         client_contacts:
           type: array
           items:
