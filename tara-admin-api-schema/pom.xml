@@ -20,7 +20,7 @@
               #addClientToInstitution(String,Client)redefines the configuration of InstitutionsApi
               #addClientToInstitution(String,Client). -->
         <openapi-generator-maven-plugin.version>7.15.0</openapi-generator-maven-plugin.version>
-        <swagger-core.version>2.2.55</swagger-core.version>
+        <swagger-core.version>2.2.56</swagger-core.version>
     </properties>
 
     <build>

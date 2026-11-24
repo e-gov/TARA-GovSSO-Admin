@@ -19,7 +19,7 @@
         <imageName>tara-admin:latest</imageName>
         <githubMirror>https://github.com</githubMirror>
 
-        <bouncycastle.version>1.86</bouncycastle.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
         <cdoc4j.version>1.5.1</cdoc4j.version>
         <elastic-apm.version>1.57.1</elastic-apm.version>
         <ipaddress.version>5.6.2</ipaddress.version>
