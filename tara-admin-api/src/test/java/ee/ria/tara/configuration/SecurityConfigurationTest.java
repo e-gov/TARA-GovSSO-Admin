@@ -30,7 +30,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "management.endpoint.health.probes.add-additional-paths=true")
 @AutoConfigureMockMvc
 @ActiveProfiles({"test", IN_MEMORY_AUTH})
 public class SecurityConfigurationTest {
@@ -132,6 +133,20 @@ public class SecurityConfigurationTest {
     @Test
     public void actuatorHealthEndpoint() throws Exception {
         mockMvc.perform(get("/actuator/health").with(csrf()))
+                .andExpect(status().is(STATUS_200))
+                .andExpectAll(expectedHeaderMatchers(header()));
+    }
+
+    @Test
+    public void livenessProbeOnMainPort() throws Exception {
+        mockMvc.perform(get("/livez"))
+                .andExpect(status().is(STATUS_200))
+                .andExpectAll(expectedHeaderMatchers(header()));
+    }
+
+    @Test
+    public void readinessProbeOnMainPort() throws Exception {
+        mockMvc.perform(get("/readyz"))
                 .andExpect(status().is(STATUS_200))
                 .andExpectAll(expectedHeaderMatchers(header()));
     }
