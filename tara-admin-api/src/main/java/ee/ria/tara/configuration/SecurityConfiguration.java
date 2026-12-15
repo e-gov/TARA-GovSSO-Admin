@@ -92,6 +92,8 @@ public class SecurityConfiguration {
                     pathPattern("/authMode"),
                     pathPattern("/ssoMode"),
                     pathPattern("/actuator/**"),
+                    pathPattern("/livez"),
+                    pathPattern("/readyz"),
                     pathPattern("/oauth2/**"),
                     pathPattern("/login/oauth2/**")
                 ).permitAll()
